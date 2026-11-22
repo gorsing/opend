@@ -43,7 +43,7 @@ public:
         llvm::Reloc::Static, llvm::CodeModel::Medium, codeGenOptLevel(), false);
 
     _ir = new IRState("dcomputeTargetCUDA", ctx);
-    _ir->module.setTargetTriple(tripleString);
+    _ir->module.setTargetTriple(llvm::Triple(tripleString));
     _ir->module.setDataLayout(targetMachine->createDataLayout());
     _ir->dcomputetarget = this;
   }

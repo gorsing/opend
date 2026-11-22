@@ -525,24 +525,24 @@ static void buildRuntimeModule() {
       Attr_ReadOnly_NoUnwind(Attr_ReadOnly, LLAttributeList::FunctionIndex,
                              llvm::Attribute::NoUnwind),
       Attr_ReadOnly_1_NoCapture(Attr_ReadOnly, LLAttributeList::FirstArgIndex,
-                                llvm::Attribute::NoCapture),
+                                llvm::Attribute::None),
       Attr_ReadOnly_1_3_NoCapture(Attr_ReadOnly_1_NoCapture,
                                   LLAttributeList::FirstArgIndex + 2,
-                                  llvm::Attribute::NoCapture),
+                                  llvm::Attribute::None),
       Attr_ReadOnly_NoUnwind_1_NoCapture(Attr_ReadOnly_1_NoCapture,
                                          LLAttributeList::FunctionIndex,
                                          llvm::Attribute::NoUnwind),
       Attr_ReadOnly_NoUnwind_1_2_NoCapture(Attr_ReadOnly_NoUnwind_1_NoCapture,
                                            LLAttributeList::FirstArgIndex + 1,
-                                           llvm::Attribute::NoCapture),
+                                           llvm::Attribute::None),
       Attr_1_NoCapture(NoAttrs, LLAttributeList::FirstArgIndex,
-                       llvm::Attribute::NoCapture),
+                       llvm::Attribute::None),
       Attr_1_2_NoCapture(Attr_1_NoCapture, LLAttributeList::FirstArgIndex + 1,
-                         llvm::Attribute::NoCapture),
+                         llvm::Attribute::None),
       Attr_1_3_NoCapture(Attr_1_NoCapture, LLAttributeList::FirstArgIndex + 2,
-                         llvm::Attribute::NoCapture),
+                         llvm::Attribute::None),
       Attr_1_4_NoCapture(Attr_1_NoCapture, LLAttributeList::FirstArgIndex + 3,
-                         llvm::Attribute::NoCapture);
+                         llvm::Attribute::None);
 
   //////////////////////////////////////////////////////////////////////////////
   //////////////////////////////////////////////////////////////////////////////

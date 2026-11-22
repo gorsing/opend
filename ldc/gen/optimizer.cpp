@@ -52,7 +52,12 @@
 #include "llvm/LinkAllPasses.h"
 #include "llvm/Support/CommandLine.h"
 #include "llvm/Target/TargetMachine.h"
+#if LDC_LLVM_VER >= 2200
+#include "llvm/Transforms/Instrumentation/AddressSanitizerOptions.h"
+#include "llvm/Transforms/Utils/Instrumentation.h"
+#else
 #include "llvm/Transforms/Instrumentation.h"
+#endif
 #include "llvm/Transforms/IPO.h"
 #if LDC_LLVM_VER < 1700
 #include "llvm/Transforms/IPO/PassManagerBuilder.h"
@@ -207,7 +212,11 @@ static OptimizationLevel getOptimizationLevel(){
 
 #ifndef IN_JITRT
 static void addAddressSanitizerPasses(ModulePassManager &mpm,
-                                      OptimizationLevel level ) {
+                                      OptimizationLevel level
+#if LDC_LLVM_VER >= 2200
+                                      , ThinOrFullLTOPhase
+#endif
+                                      ) {
   AddressSanitizerOptions aso;
   aso.CompileKernel = false;
   aso.Recover = opts::isSanitizerRecoveryEnabled(opts::AddressSanitizer);
@@ -250,13 +259,21 @@ static void addMemorySanitizerPass(ModulePassManager &mpm,
   }
 }
 static void addThreadSanitizerPass(ModulePassManager &mpm,
-                                      OptimizationLevel level ) {
+                                      OptimizationLevel level
+#if LDC_LLVM_VER >= 2200
+                                      , ThinOrFullLTOPhase
+#endif
+                                      ) {
   mpm.addPass(ModuleThreadSanitizerPass());
   mpm.addPass(createModuleToFunctionPassAdaptor(ThreadSanitizerPass()));
 }
 
 static void addSanitizerCoveragePass(ModulePassManager &mpm,
-                                      OptimizationLevel level ) {
+                                      OptimizationLevel level
+#if LDC_LLVM_VER >= 2200
+                                      , ThinOrFullLTOPhase
+#endif
+                                      ) {
 #if LDC_LLVM_VER >= 1600
   mpm.addPass(SanitizerCoveragePass(
       opts::getSanitizerCoverageOptions()));
@@ -291,7 +308,11 @@ static void addPGOPasses(ModulePassManager &mpm,
 #endif // !IN_JITRT
 
 static void addStripExternalsPass(ModulePassManager &mpm,
-                                      OptimizationLevel level ) {
+                                      OptimizationLevel level
+#if LDC_LLVM_VER >= 2200
+                                      , ThinOrFullLTOPhase
+#endif
+                                      ) {
 
   if (level == OptimizationLevel::O1 || level == OptimizationLevel::O2 ||
       level == OptimizationLevel::O3) {
@@ -304,7 +325,11 @@ static void addStripExternalsPass(ModulePassManager &mpm,
 }
 
 static void addSimplifyDRuntimeCallsPass(ModulePassManager &mpm,
-                                      OptimizationLevel level ) {
+                                      OptimizationLevel level
+#if LDC_LLVM_VER >= 2200
+                                      , ThinOrFullLTOPhase
+#endif
+                                      ) {
   if (level == OptimizationLevel::O2  || level == OptimizationLevel::O3) {
     mpm.addPass(createModuleToFunctionPassAdaptor(SimplifyDRuntimeCallsPass()));
     if (verifyEach) {
@@ -314,7 +339,11 @@ static void addSimplifyDRuntimeCallsPass(ModulePassManager &mpm,
 }
 
 static void addGarbageCollect2StackPass(ModulePassManager &mpm,
-                                         OptimizationLevel level ) {
+                                         OptimizationLevel level
+#if LDC_LLVM_VER >= 2200
+                                         , ThinOrFullLTOPhase
+#endif
+                                         ) {
   if (level == OptimizationLevel::O2  || level == OptimizationLevel::O3) {
     mpm.addPass(createModuleToFunctionPassAdaptor(GarbageCollect2StackPass()));
     if (verifyEach) {
@@ -331,7 +360,9 @@ static llvm::Optional<PGOOptions> getPGOOptions() {
   if (opts::isInstrumentingForIRBasedPGO()) {
     return PGOOptions(
         global.params.datafileInstrProf, "", "",
-#if LDC_LLVM_VER >= 1700
+#if LDC_LLVM_VER >= 2200
+        "" /*MemoryProfileUsePath*/,
+#elif LDC_LLVM_VER >= 1700
         "" /*MemoryProfileUsePath*/, llvm::vfs::getRealFileSystem(),
 #endif
         PGOOptions::PGOAction::IRInstr, PGOOptions::CSPGOAction::NoCSAction,
@@ -342,7 +373,9 @@ static llvm::Optional<PGOOptions> getPGOOptions() {
   } else if (opts::isUsingIRBasedPGOProfile()) {
     return PGOOptions(
         global.params.datafileInstrProf, "", "",
-#if LDC_LLVM_VER >= 1700
+#if LDC_LLVM_VER >= 2200
+        "" /*MemoryProfileUsePath*/,
+#elif LDC_LLVM_VER >= 1700
         "" /*MemoryProfileUsePath*/, llvm::vfs::getRealFileSystem(),
 #endif
         PGOOptions::PGOAction::IRUse, PGOOptions::CSPGOAction::NoCSAction,
@@ -353,7 +386,9 @@ static llvm::Optional<PGOOptions> getPGOOptions() {
   } else if (opts::isUsingSampleBasedPGOProfile()) {
     return PGOOptions(
         global.params.datafileInstrProf, "", "",
-#if LDC_LLVM_VER >= 1700
+#if LDC_LLVM_VER >= 2200
+        "" /*MemoryProfileUsePath*/,
+#elif LDC_LLVM_VER >= 1700
         "" /*MemoryProfileUsePath*/, llvm::vfs::getRealFileSystem(),
 #endif
         PGOOptions::PGOAction::SampleUse, PGOOptions::CSPGOAction::NoCSAction,
@@ -474,7 +509,11 @@ void runOptimizationPasses(llvm::Module *M, llvm::TargetMachine *TM) {
 
   if (opts::isSanitizerEnabled(opts::MemorySanitizer)) {
     pb.registerOptimizerLastEPCallback(
-        [&](ModulePassManager &mpm, OptimizationLevel level) {
+        [&](ModulePassManager &mpm, OptimizationLevel level
+#if LDC_LLVM_VER >= 2200
+            , ThinOrFullLTOPhase
+#endif
+            ) {
           FunctionPassManager fpm;
           addMemorySanitizerPass(mpm, fpm, level);
           mpm.addPass(createModuleToFunctionPassAdaptor(std::move(fpm)));
@@ -523,9 +562,22 @@ void runOptimizationPasses(llvm::Module *M, llvm::TargetMachine *TM) {
 
   if (optLevelVal == 0) {
 #ifdef IN_JITRT
-    mpm = pb.buildO0DefaultPipeline(level, false);
+    mpm = pb.buildO0DefaultPipeline(level,
+#if LDC_LLVM_VER >= 2200
+                                    ThinOrFullLTOPhase::None
 #else
-    mpm = pb.buildO0DefaultPipeline(level, opts::isUsingLTO());
+                                    false
+#endif
+    );
+#else
+    mpm = pb.buildO0DefaultPipeline(level,
+#if LDC_LLVM_VER >= 2200
+        opts::isUsingLTO() ? llvm::ThinOrFullLTOPhase::FullLTOPreLink
+                           : llvm::ThinOrFullLTOPhase::None
+#else
+        opts::isUsingLTO()
+#endif
+    );
 #if LDC_LLVM_VER >= 1700
   } else if (opts::ltoFatObjects && opts::isUsingLTO()) {
     mpm = pb.buildFatLTODefaultPipeline(level,

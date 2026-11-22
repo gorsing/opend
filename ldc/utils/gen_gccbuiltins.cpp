@@ -35,9 +35,9 @@ using namespace llvm;
 #define BUILTIN_NAME_STRING "GCCBuiltinName"
 #endif
 
-string dtype(Record* rec, bool readOnlyMem)
+string dtype(const Record* rec, bool readOnlyMem)
 {
-    Init* typeInit = rec->getValueInit("VT");
+    const Init* typeInit = rec->getValueInit("VT");
     if(!typeInit)
         return "";
 
@@ -76,7 +76,7 @@ string dtype(Record* rec, bool readOnlyMem)
         return "";
 }
 
-StringRef attributes(ListInit* propertyList)
+StringRef attributes(const ListInit* propertyList)
 {
   const auto prop = propertyList->size()
                     ? propertyList->getElementAsRecord(0)->getName()
@@ -89,7 +89,7 @@ StringRef attributes(ListInit* propertyList)
   return "";
 }
 
-void processRecord(raw_ostream& os, Record& rec, string arch)
+void processRecord(raw_ostream& os, const Record& rec, string arch)
 {
     if(!rec.getValue(BUILTIN_NAME_STRING))
         return;
@@ -104,13 +104,13 @@ void processRecord(raw_ostream& os, Record& rec, string arch)
     replace(name.begin(), name.end(), '_', '.');
     name = string("llvm.") + name;
 
-    ListInit* propsList = rec.getValueAsListInit("IntrProperties");
+    const ListInit* propsList = rec.getValueAsListInit("IntrProperties");
     const StringRef prop =
         propsList->size() ? propsList->getElementAsRecord(0)->getName() : "";
 
     bool readOnlyMem = prop == "IntrReadArgMem" || prop == "IntrReadMem";
 
-    ListInit* paramsList = rec.getValueAsListInit("ParamTypes");
+    const ListInit* paramsList = rec.getValueAsListInit("ParamTypes");
     vector<string> params;
     for(unsigned int i = 0; i < paramsList->size(); i++)
     {
@@ -121,7 +121,7 @@ void processRecord(raw_ostream& os, Record& rec, string arch)
         params.push_back(t);
     }
 
-    ListInit* retList = rec.getValueAsListInit("RetTypes");
+    const ListInit* retList = rec.getValueAsListInit("RetTypes");
     string ret;
     size_t sz = retList->size();
     if(sz == 0)
@@ -149,7 +149,7 @@ void processRecord(raw_ostream& os, Record& rec, string arch)
 
 std::string arch;
 
-bool emit(raw_ostream& os, RecordKeeper& records)
+bool emit(raw_ostream& os, const RecordKeeper& records)
 {
     os << "module ldc.gccbuiltins_";
     os << arch;

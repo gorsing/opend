@@ -753,7 +753,7 @@ DISubroutineType DIBuilder::CreateFunctionType(Type *type,
     if (pointeeType) {
       DIType ditype = DBuilder.createReferenceType(
           llvm::dwarf::DW_TAG_pointer_type, pointeeType, target.ptrsize * 8);
-      ditype = DBuilder.createObjectPointerType(ditype);
+      ditype = DBuilder.createObjectPointerType(ditype, /*Implicit=*/false);
       params.emplace_back(ditype);
     }
   }
@@ -770,7 +770,7 @@ DISubroutineType DIBuilder::CreateFunctionType(Type *type,
 }
 
 DISubroutineType DIBuilder::CreateEmptyFunctionType() {
-  auto paramsArray = DBuilder.getOrCreateTypeArray(llvm::None);
+  auto paramsArray = DBuilder.getOrCreateTypeArray({});
   return DBuilder.createSubroutineType(paramsArray);
 }
 

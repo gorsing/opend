@@ -64,7 +64,12 @@ createAndSetDiagnosticsOutputFile(IRState &irs, llvm::LLVMContext &ctx,
             diagnosticsFilename.c_str(), llvm::toString(std::move(e)).c_str());
       fatal();
     }
-    diagnosticsOutputFile = std::move(*remarksFileOrError);
+    diagnosticsOutputFile =
+#if LDC_LLVM_VER >= 2200
+        (*remarksFileOrError).releaseFile();
+#else
+        std::move(*remarksFileOrError);
+#endif
   }
 
   return diagnosticsOutputFile;
@@ -216,7 +221,7 @@ void CodeGenerator::prepareLLModule(Module *m) {
   // name, as it should not collide with a symbol name used somewhere in the
   // module.
   ir_ = new IRState(m->srcfile.toChars(), context_);
-  ir_->module.setTargetTriple(global.params.targetTriple->str());
+  ir_->module.setTargetTriple(*global.params.targetTriple);
   ir_->module.setDataLayout(*gDataLayout);
 
   // TODO: Make ldc::DIBuilder per-Module to be able to emit several CUs for

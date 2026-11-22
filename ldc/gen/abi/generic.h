@@ -265,7 +265,7 @@ struct IndirectByvalRewrite : ABIRewrite {
     auto &attrs = arg.attrs;
     attrs.clear();
     attrs.addAttribute(LLAttribute::NoAlias);
-    attrs.addAttribute(LLAttribute::NoCapture);
+    // NOTE: NoCapture was removed in LLVM 22, skip it.
     if (auto alignment = DtoAlignment(arg.type))
       attrs.addAlignmentAttr(alignment);
   }

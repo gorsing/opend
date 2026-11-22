@@ -14,7 +14,15 @@
 #pragma once
 
 #include "driver/cl_helpers.h"
+#if LDC_LLVM_VER >= 2200
+// LLVM 22 moved SanitizerCoverageOptions to Transforms/Utils/Instrumentation.h and
+// AsanDetectStackUseAfterReturnMode to Transforms/Instrumentation/AddressSanitizerOptions.h;
+// Transforms/Instrumentation.h no longer exists.
+#include "llvm/Transforms/Instrumentation/AddressSanitizerOptions.h"
+#include "llvm/Transforms/Utils/Instrumentation.h"
+#else
 #include "llvm/Transforms/Instrumentation.h"
+#endif
 
 class FuncDeclaration;
 namespace llvm {

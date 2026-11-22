@@ -209,7 +209,8 @@ Value *ArraySliceCopyOpt::CallOptimizer(Function *Callee, CallInst *CI,
   }
 
   // Check if the pointers may alias
-  if (AA->alias(CI->getOperand(0), Sz, CI->getOperand(2), Sz)) {
+  if (AA->alias(CI->getOperand(0), LocationSize::precise(Sz), CI->getOperand(2),
+                LocationSize::precise(Sz))) {
     return nullptr;
   }
 

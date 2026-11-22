@@ -184,6 +184,7 @@ int main(int argc, const char **argv) {
       "Split input into multiple parts separated by regex '^(.|//)--- ' and "
       "extract the part specified by '^(.|//)--- <part>'\n",
       nullptr,
+      nullptr, /*EnvVar (added VFS param in LLVM 22)*/
       /*EnvVar=*/nullptr,
       /*LongOptionsUseDoubleDash=*/true);
 

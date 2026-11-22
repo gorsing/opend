@@ -564,7 +564,11 @@ llvm::FastMathFlags defaultFMF;
 void setDefaultMathOptions(llvm::TargetOptions &targetOptions) {
   if (fFastMath) {
     defaultFMF.setFast();
+#if LDC_LLVM_VER >= 2200
+    // TargetOptions::UnsafeFPMath was removed in LLVM 22.
+#else
     targetOptions.UnsafeFPMath = true;
+#endif
   }
 }
 
@@ -774,17 +778,17 @@ static cl::extrahelp
 /// The clashing LLVM options are suffixed with "llvm-" and hidden from the
 /// -help output.
 void createClashingOptions() {
-  llvm::StringMap<cl::Option *> &map = cl::getRegisteredOptions();
+  llvm::DenseMap<llvm::StringRef, cl::Option *> &map = cl::getRegisteredOptions();
 
   auto renameAndHide = [&map](const char *from, const char *to) {
     auto i = map.find(from);
     if (i != map.end()) {
-      cl::Option *opt = i->getValue();
+      cl::Option *opt = i->second;
       map.erase(i);
       if (to) {
         opt->setArgStr(to);
         opt->setHiddenFlag(cl::Hidden);
-        map[to] = opt;
+        map.try_emplace(to, opt);
       }
     }
   };
@@ -976,7 +980,7 @@ void hideLLVMOptions() {
                                                "trap-func",
                                                "W"};
 
-  llvm::StringMap<cl::Option *> &map = cl::getRegisteredOptions();
+  llvm::DenseMap<llvm::StringRef, cl::Option *> &map = cl::getRegisteredOptions();
   for (const auto name : hiddenOptions) {
     // Check if option exists first for resilience against LLVM changes
     // between versions.

@@ -66,7 +66,7 @@ public:
     _ir = new IRState("dcomputeTargetOCL", ctx);
     std::string targTriple = is64 ? SPIR_TARGETTRIPLE64
                                   : SPIR_TARGETTRIPLE32;
-    _ir->module.setTargetTriple(targTriple);
+    _ir->module.setTargetTriple(llvm::Triple(targTriple));
 
 #if LDC_LLVM_VER >= 1600
     auto floatABI = ::FloatABI::Hard;
