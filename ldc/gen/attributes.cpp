@@ -11,7 +11,12 @@
 #include "gen/irstate.h"
 
 AttrSet::AttrSet(const AttrSet &base, unsigned index, LLAttribute attribute)
-    : set(base.set.addAttributeAtIndex(gIR->context(), index, attribute)) {}
+    : set(base.set) {
+  // LLVM 22 no longer accepts Attribute::None in an attribute list (it is not
+  // a valid parameter/function attribute kind and trips up the verifier).
+  if (attribute != llvm::Attribute::None)
+    set = set.addAttributeAtIndex(gIR->context(), index, attribute);
+}
 
 AttrSet
 AttrSet::extractFunctionAndReturnAttributes(const llvm::Function *function) {

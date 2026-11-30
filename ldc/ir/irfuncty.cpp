@@ -97,9 +97,11 @@ llvm::Value *IrFuncTy::putArg(const IrFuncTyArg &arg, DValue *dval,
   }
 
   if (arg.byref || DtoIsInMemoryOnly(dval->type)) {
-    if (isLValueExp && !isLastArgExp && arg.isByVal()) {
-      // copy to avoid visibility of potential side effects of later argument
-      // expressions
+    if (arg.isByVal() &&
+        ((isLValueExp && !isLastArgExp) || !dval->isLVal())) {
+      // Copy lvalues to avoid visibility of potential side effects of later
+      // argument expressions, and materialize rvalues (e.g. a vector
+      // comparison result passed to a byval parameter) on the stack.
       return DtoAllocaDump(dval, ".lval_copy_for_byval");
     }
     return DtoLVal(dval);

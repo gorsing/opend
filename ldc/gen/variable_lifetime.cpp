@@ -51,8 +51,14 @@ void LocalVariableLifetimeAnnotator::addLocalVariable(llvm::Value *address,
   scopes.back().variables.emplace_back(size, address);
 
   // Emit lifetime start
+#if LDC_LLVM_VER >= 2200
+  // LLVM 22 removed the explicit size argument from the lifetime intrinsics.
+  irs.CreateCallOrInvoke(getLLVMLifetimeStartFn(), {address}, "",
+                         true /*nothrow*/);
+#else
   irs.CreateCallOrInvoke(getLLVMLifetimeStartFn(), {size, address}, "",
                          true /*nothrow*/);
+#endif
 }
 
 // Emits end-of-lifetime annotation for all variables in current scope.
@@ -66,8 +72,14 @@ void LocalVariableLifetimeAnnotator::popScope() {
 
     assert(address);
 
+#if LDC_LLVM_VER >= 2200
+    // LLVM 22 removed the explicit size argument from the lifetime intrinsics.
+    irs.CreateCallOrInvoke(getLLVMLifetimeEndFn(), {address}, "",
+                           true /*nothrow*/);
+#else
     irs.CreateCallOrInvoke(getLLVMLifetimeEndFn(), {size, address}, "",
                            true /*nothrow*/);
+#endif
   }
   scopes.pop_back();
 }
