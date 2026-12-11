@@ -778,7 +778,7 @@ static cl::extrahelp
 /// The clashing LLVM options are suffixed with "llvm-" and hidden from the
 /// -help output.
 void createClashingOptions() {
-  llvm::DenseMap<llvm::StringRef, cl::Option *> &map = cl::getRegisteredOptions();
+  auto &map = cl::getRegisteredOptions();
 
   auto renameAndHide = [&map](const char *from, const char *to) {
     auto i = map.find(from);
@@ -980,7 +980,7 @@ void hideLLVMOptions() {
                                                "trap-func",
                                                "W"};
 
-  llvm::DenseMap<llvm::StringRef, cl::Option *> &map = cl::getRegisteredOptions();
+  auto &map = cl::getRegisteredOptions();
   for (const auto name : hiddenOptions) {
     // Check if option exists first for resilience against LLVM changes
     // between versions.

@@ -1790,4 +1790,4 @@ struct TargetObjC
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-extern (C++) __gshared Target target;
+extern (C++) __gshared align(16) Target target;

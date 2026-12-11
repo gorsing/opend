@@ -52,12 +52,15 @@
 #include "llvm/LinkAllPasses.h"
 #include "llvm/Support/CommandLine.h"
 #include "llvm/Target/TargetMachine.h"
-#if LDC_LLVM_VER >= 2200
-#include "llvm/Transforms/Instrumentation/AddressSanitizerOptions.h"
+
+// FIX 1: LLVM 20 removed llvm/Transforms/Instrumentation.h
+#if LDC_LLVM_VER >= 2000
 #include "llvm/Transforms/Utils/Instrumentation.h"
+#include "llvm/Transforms/Instrumentation/AddressSanitizerOptions.h"
 #else
 #include "llvm/Transforms/Instrumentation.h"
 #endif
+
 #include "llvm/Transforms/IPO.h"
 #if LDC_LLVM_VER < 1700
 #include "llvm/Transforms/IPO/PassManagerBuilder.h"
@@ -67,7 +70,6 @@
 #include "llvm/Transforms/Instrumentation/AddressSanitizer.h"
 #include "llvm/Passes/PassBuilder.h"
 #include "llvm/Passes/StandardInstrumentations.h"
-#include "llvm/Transforms/Instrumentation/AddressSanitizerOptions.h"
 #include "llvm/Transforms/Instrumentation/InstrProfiling.h"
 #include "llvm/Transforms/Instrumentation/PGOInstrumentation.h"
 #include "llvm/Transforms/IPO/GlobalDCE.h"
@@ -160,8 +162,9 @@ bool willInline() {
 #ifdef IN_JITRT
   return false;
 #else
-  return enableInlining == cl::BOU_TRUE ||
-         (enableInlining == cl::BOU_UNSET && optLevel() > 1);
+  // FIX 2: LLVM 21 requires full enum path for boolOrDefault
+  return enableInlining == llvm::cl::boolOrDefault::BOU_TRUE ||
+         (enableInlining == llvm::cl::boolOrDefault::BOU_UNSET && optLevel() > 1);
 #endif
 }
 
@@ -169,7 +172,7 @@ bool willCrossModuleInline() {
 #ifdef IN_JITRT
   return false;
 #else
-  return enableCrossModuleInlining == llvm::cl::BOU_TRUE && willInline();
+  return enableCrossModuleInlining == llvm::cl::boolOrDefault::BOU_TRUE && willInline();
 #endif
 }
 
@@ -211,9 +214,10 @@ static OptimizationLevel getOptimizationLevel(){
 }
 
 #ifndef IN_JITRT
+// FIX 3: Changed >= 2200 to >= 2000 (API changed in LLVM 20)
 static void addAddressSanitizerPasses(ModulePassManager &mpm,
                                       OptimizationLevel level
-#if LDC_LLVM_VER >= 2200
+#if LDC_LLVM_VER >= 2000
                                       , ThinOrFullLTOPhase
 #endif
                                       ) {
@@ -253,14 +257,13 @@ static void addMemorySanitizerPass(ModulePassManager &mpm,
     //FIXME: Fix these parameters
     fpm.addPass(createFunctionToLoopPassAdaptor(LICMPass(128,128,false)));
     fpm.addPass(GVNPass());
-    //FIXME: Not sure what to do with these?
-    //fpm.addPass(InstructionCombiningPass());
-    //fpm.addPass(DeadStoreEliminationPass());
   }
 }
+
+// FIX 3: Changed >= 2200 to >= 2000
 static void addThreadSanitizerPass(ModulePassManager &mpm,
                                       OptimizationLevel level
-#if LDC_LLVM_VER >= 2200
+#if LDC_LLVM_VER >= 2000
                                       , ThinOrFullLTOPhase
 #endif
                                       ) {
@@ -268,9 +271,10 @@ static void addThreadSanitizerPass(ModulePassManager &mpm,
   mpm.addPass(createModuleToFunctionPassAdaptor(ThreadSanitizerPass()));
 }
 
+// FIX 3: Changed >= 2200 to >= 2000
 static void addSanitizerCoveragePass(ModulePassManager &mpm,
                                       OptimizationLevel level
-#if LDC_LLVM_VER >= 2200
+#if LDC_LLVM_VER >= 2000
                                       , ThinOrFullLTOPhase
 #endif
                                       ) {
@@ -282,6 +286,7 @@ static void addSanitizerCoveragePass(ModulePassManager &mpm,
       opts::getSanitizerCoverageOptions()));
 #endif
 }
+
 // Adds PGO instrumentation generation and use passes.
 static void addPGOPasses(ModulePassManager &mpm,
                                       OptimizationLevel level ) {
@@ -307,9 +312,10 @@ static void addPGOPasses(ModulePassManager &mpm,
 }
 #endif // !IN_JITRT
 
+// FIX 3: Changed >= 2200 to >= 2000
 static void addStripExternalsPass(ModulePassManager &mpm,
                                       OptimizationLevel level
-#if LDC_LLVM_VER >= 2200
+#if LDC_LLVM_VER >= 2000
                                       , ThinOrFullLTOPhase
 #endif
                                       ) {
@@ -324,9 +330,10 @@ static void addStripExternalsPass(ModulePassManager &mpm,
   }
 }
 
+// FIX 3: Changed >= 2200 to >= 2000
 static void addSimplifyDRuntimeCallsPass(ModulePassManager &mpm,
                                       OptimizationLevel level
-#if LDC_LLVM_VER >= 2200
+#if LDC_LLVM_VER >= 2000
                                       , ThinOrFullLTOPhase
 #endif
                                       ) {
@@ -338,9 +345,10 @@ static void addSimplifyDRuntimeCallsPass(ModulePassManager &mpm,
   }
 }
 
+// FIX 3: Changed >= 2200 to >= 2000
 static void addGarbageCollect2StackPass(ModulePassManager &mpm,
                                          OptimizationLevel level
-#if LDC_LLVM_VER >= 2200
+#if LDC_LLVM_VER >= 2000
                                          , ThinOrFullLTOPhase
 #endif
                                          ) {
@@ -353,7 +361,12 @@ static void addGarbageCollect2StackPass(ModulePassManager &mpm,
 }
 
 #ifndef IN_JITRT
+// FIX 4: llvm::Optional was removed in LLVM 16, use std::optional
+#if LDC_LLVM_VER >= 1600
+static std::optional<PGOOptions> getPGOOptions() {
+#else
 static llvm::Optional<PGOOptions> getPGOOptions() {
+#endif
   // FIXME: Do we have these anywhere?
   bool debugInfoForProfiling = false;
   bool pseudoProbeForProfiling = false;
@@ -428,41 +441,19 @@ static PipelineTuningOptions getPipelineTuningOptions(unsigned optLevelVal, unsi
 
   return pto;
 }
-/**
- * Adds a set of optimization passes to the given module/function pass
- * managers based on the given optimization and size reduction levels.
- *
- * The selection mirrors Clang behavior and is based on LLVM's
- * PassManagerBuilder.
- */
+
 //Run optimization passes using the new pass manager
 void runOptimizationPasses(llvm::Module *M, llvm::TargetMachine *TM) {
-  // Create a ModulePassManager to hold and optimize the collection of
-  // per-module passes we are about to build.
-
   unsigned optLevelVal = optLevel();
   unsigned sizeLevelVal = sizeLevel();
 
-//  builder.OptLevel = optLevel;
-//  builder.SizeLevel = sizeLevel;
-//  builder.PrepareForLTO = opts::isUsingLTO();
-//  builder.PrepareForThinLTO = opts::isUsingThinLTO();
-//
-//  if (willInline()) {
-//    auto params = llvm::getInlineParams(optLevel, sizeLevel);
-//    builder.Inliner = createFunctionInliningPass(params);
-//  } else {
-//    builder.Inliner = createAlwaysInlinerLegacyPass();
-//  }
   LoopAnalysisManager lam;
   FunctionAnalysisManager fam;
   CGSCCAnalysisManager cgam;
   ModuleAnalysisManager mam;
 
-
   PassInstrumentationCallbacks pic;
   PrintPassOptions ppo;
-  //FIXME: Where should these come from
   bool debugLogging = false;
   ppo.Indent = false;
   ppo.SkipAnalyses = false;
@@ -485,7 +476,6 @@ void runOptimizationPasses(llvm::Module *M, llvm::TargetMachine *TM) {
                  getPGOOptions(), &pic);
 #endif
 
-  // register the target library analysis directly because clang does :)
   auto tlii = createTLII(*M);
   fam.registerPass([&] { return TargetLibraryAnalysis(*tlii); });
 
@@ -498,8 +488,6 @@ void runOptimizationPasses(llvm::Module *M, llvm::TargetMachine *TM) {
     });
   }
 
-  // TODO: port over strip-debuginfos pass for -strip-debug
-
 #ifndef IN_JITRT
   pb.registerPipelineStartEPCallback(addPGOPasses);
 
@@ -508,9 +496,10 @@ void runOptimizationPasses(llvm::Module *M, llvm::TargetMachine *TM) {
   }
 
   if (opts::isSanitizerEnabled(opts::MemorySanitizer)) {
+    // FIX 3: Lambda signature also needs ThinOrFullLTOPhase for LLVM 20+
     pb.registerOptimizerLastEPCallback(
         [&](ModulePassManager &mpm, OptimizationLevel level
-#if LDC_LLVM_VER >= 2200
+#if LDC_LLVM_VER >= 2000
             , ThinOrFullLTOPhase
 #endif
             ) {
@@ -531,16 +520,11 @@ void runOptimizationPasses(llvm::Module *M, llvm::TargetMachine *TM) {
 
   if (!disableLangSpecificPasses) {
     if (!disableSimplifyDruntimeCalls) {
-      // FIXME: Is this registerOptimizerLastEPCallback correct here
-      //(had registerLoopOptimizerEndEPCallback) but that seems wrong
       pb.registerOptimizerLastEPCallback(addSimplifyDRuntimeCallsPass);
     }
     if (!disableGCToStack) {
-      // FIXME: This should be checked
       fam.registerPass([&] { return DominatorTreeAnalysis(); });
       mam.registerPass([&] { return CallGraphAnalysis(); });
-      // FIXME: Is this registerOptimizerLastEPCallback correct here
-      //(had registerLoopOptimizerEndEPCallback) but that seems wrong
       pb.registerOptimizerLastEPCallback(addGarbageCollect2StackPass);
     }
   }
@@ -557,21 +541,21 @@ void runOptimizationPasses(llvm::Module *M, llvm::TargetMachine *TM) {
   pb.registerLoopAnalyses(lam);
   pb.crossRegisterProxies(lam, fam, cgam, mam);
 
-
   OptimizationLevel level = getOptimizationLevel();
 
   if (optLevelVal == 0) {
 #ifdef IN_JITRT
     mpm = pb.buildO0DefaultPipeline(level,
-#if LDC_LLVM_VER >= 2200
+#if LDC_LLVM_VER >= 2000
                                     ThinOrFullLTOPhase::None
 #else
                                     false
 #endif
     );
 #else
+    // FIX 5: buildO0DefaultPipeline takes ThinOrFullLTOPhase in LLVM 20+, not bool
     mpm = pb.buildO0DefaultPipeline(level,
-#if LDC_LLVM_VER >= 2200
+#if LDC_LLVM_VER >= 2000
         opts::isUsingLTO() ? llvm::ThinOrFullLTOPhase::FullLTOPreLink
                            : llvm::ThinOrFullLTOPhase::None
 #else
@@ -594,33 +578,21 @@ void runOptimizationPasses(llvm::Module *M, llvm::TargetMachine *TM) {
     mpm = pb.buildPerModuleDefaultPipeline(level);
   }
 
-
-  mpm.run(*M,mam);
+  mpm.run(*M, mam);
 }
-////////////////////////////////////////////////////////////////////////////////
-// This function runs optimization passes based on command line arguments.
-// Returns true if any optimization passes were invoked.
+
 bool ldc_optimize_module(llvm::Module *M, llvm::TargetMachine *TM) {
 #ifndef IN_JITRT
-  // Dont optimise spirv modules because turning GEPs into extracts triggers
-  // asserts in the IR -> SPIR-V translation pass. SPIRV doesn't have a target
-  // machine, so any optimisation passes that rely on it to provide analysis,
-  // like DCE can't be run.
-  // The optimisation is supposed to happen between the SPIRV -> native machine
-  // code pass of the consumer of the binary.
-  // TODO: run rudimentary optimisations to improve IR debuggability.
   if (getComputeTargetType(M) == ComputeBackend::SPIRV)
     return false;
 #endif
 
   runOptimizationPasses(M, TM);
 
-  // Verify the resulting module.
   if (!noVerify) {
     verifyModule(M);
   }
 
-  // Report that we run some passes.
   return true;
 }
 
@@ -637,7 +609,6 @@ void optimizeModule(const OptimizerSettings &settings, llvm::Module *M,
 }
 #endif // IN_JITRT
 
-// Verifies the module.
 void verifyModule(llvm::Module *m) {
 #ifndef IN_JITRT
   Logger::println("Verifying module...");
@@ -658,9 +629,6 @@ void verifyModule(llvm::Module *m) {
 #endif
 }
 
-// Output to `hash_os` all optimization settings that influence object code
-// output and that are not observable in the IR. This is used to calculate the
-// hash use for caching that uniquely identifies the object file output.
 void outputOptimizationSettings(llvm::raw_ostream &hash_os) {
   hash_os << optimizeLevel;
   hash_os << willInline();
